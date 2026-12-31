@@ -6,6 +6,8 @@ query hash and execution time. No model is involved in reading the data.
 """
 from __future__ import annotations
 
+import copy
+
 from app.adapters.base import QueryResult, SourceError
 from app.orchestration.state import CaseState, Evidence, Finding  # noqa: F401
 
@@ -63,6 +65,20 @@ class Investigator:
     def answer(self, state: CaseState, question: dict) -> None:
         handler = getattr(self, f"_{question['claim']}")
         handler(state)
+
+    def _aware_at(self, state: CaseState) -> None:
+        self.load_incident(state)
+
+    def rederive(self, state: CaseState, claim: str) -> Finding | None:
+        """Reads the source again and rebuilds one finding on a scratch copy; the case state is not changed."""
+        scratch = copy.copy(state)
+        scratch.world, scratch.incident = None, dict(state.incident)
+        scratch.findings = [f for f in state.findings if f.claim != claim]
+        scratch.open_questions, scratch.errors = [], []
+        if claim == "aware_at":
+            scratch.incident = {}
+        self.answer(scratch, {"claim": claim})
+        return next((f for f in reversed(scratch.findings) if f.claim == claim), None)
 
     def _data_categories(self, state: CaseState) -> None:
         res = self.q(state, "T05_ROPA_FOR_SYSTEM", {"system_id": state.incident["system_id"]})

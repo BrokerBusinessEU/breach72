@@ -40,6 +40,9 @@ class Planner:
         if retry_claims:
             qs = [{"claim": c, "question": CATALOGUE[c][0], "impact": CATALOGUE[c][1], "retry": True}
                   for c in retry_claims if c in CATALOGUE]
+            if "aware_at" in retry_claims:  # asked when the incident is loaded, so it is not in the catalogue
+                qs.insert(0, {"claim": "aware_at", "question": "When did the controller become aware?",
+                              "impact": 10, "retry": True})
             self.trace.event(self.name, "replan", {"claims": [q["claim"] for q in qs], "iteration": state.iterations})
             return qs
         category = state.incident.get("category", "")

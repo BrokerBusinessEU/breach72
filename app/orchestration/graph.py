@@ -105,6 +105,9 @@ def run_case(case: dict, backend: str | None = None, log_dir: Path | None = None
 
     memory_outcomes = auditor.reverify_memory(state, recalled, hmem) if recalled else []
     _model_links(state, run_id)
+    if state.get("aware_at") is None:
+        return _error(run_id, trace, "awareness_time_unverified",
+                      "No evidence for the time the controller became aware; the 72-hour clock cannot be set.", False, t0)
     risk = assessor.assess(state)
     review = reviewer.review(state, risk)
     learned = org.learn(state, inv)

@@ -1,6 +1,8 @@
 """Evidence Auditor: holds a veto over every claim.
 
 - A decisive claim without evidence is vetoed and returned to the Planner.
+- Every decisive value is compared with a fresh reading of its own source. This catches
+  a value changed after retrieval; it cannot catch a source that is itself wrong.
 - Key facts (number of people, encryption, exfiltration/disclosure, data categories)
   are re-verified at the source with a DIFFERENT template.
 - Disagreement between sources opens a "conflict" branch: the conservative value
@@ -39,7 +41,12 @@ class EvidenceAuditor:
                 vetoed.append(f.claim)
                 continue
             check = getattr(self, f"_verify_{f.claim}", None)
-            if check:
+            fresh = self.inv.rederive(state, f.claim) if f.decisive else None
+            if fresh is not None and fresh.value != f.value:
+                f.status, f.confidence = "conflict", "low"
+                f.note = (f.note + "; " if f.note else "") + "value did not match its source; source value restored"
+                f.value = fresh.value
+            elif check:
                 check(state, f)
             else:
                 f.status, f.confidence = "verified", "single_source"
